@@ -34,6 +34,14 @@ npm install --save-dev @playwright/test @wordpress/e2e-test-utils-playwright @ch
 pnpm add --save-dev @playwright/test @wordpress/e2e-test-utils-playwright @chrono-meter/wp-playwright-helper
 ```
 
+# Build and package installation test
+```sh
+pnpm run build
+pnpm run test:package
+```
+
+`npm pack` runs the build automatically. The package test packs the build, installs it into a temporary consumer project, and imports each published entry point.
+
 
 # `playwright.config.ts`
 ```ts

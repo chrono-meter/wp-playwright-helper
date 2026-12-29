@@ -1,12 +1,16 @@
 {
   "name": "@chrono-meter/wp-playwright-helper",
   "version": "1.0.3",
-  "description": "",
   "type": "module",
   "files": [
     "dist"
   ],
   "exports": {
+    "./global-setup": {
+      "types": "./dist/playwright-global-setup.d.ts",
+      "import": "./dist/playwright-global-setup.js",
+      "default": "./dist/playwright-global-setup.js"
+    },
     "./*": {
       "types": "./dist/*.d.ts",
       "import": "./dist/*.js",
@@ -14,19 +18,30 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json"
+    "update:deps": "pnpx --yes npm-check-updates --interactive --format group",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "test:node": "tsx --test ./test-nodetest.ts",
+    "test:e2e": "playwright test",
+    "test:package": "tsx --test ./test-package-install.ts"
   },
   "author": "chrono-meter@gmx.net",
   "license": "MIT",
-  "packageManager": "pnpm@10.33.0",
+  "packageManager": "pnpm@12.31.0",
   "peerDependencies": {
-    "@playwright/test": "^1.59.0",
-    "@wordpress/e2e-test-utils-playwright": "^1.43.0"
+    "@playwright/test": "^1.66.1"
+  },
+  "dependencies": {
+    "@wordpress/api-fetch": "8.4.1",
+    "@wordpress/e2e-test-utils-playwright": "3.5.1",
+    "fetch-cookie": "3.2.1"
   },
   "devDependencies": {
-    "@types/node": "25.6.0",
-    "@wordpress/e2e-test-utils-playwright": "^1.43.0",
-    "typescript": "6.0.2"
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@wordpress/core-data": "9.4.1",
+    "tsx": "4.23.17",
+    "typescript": "7.1.2"
   },
   "publishConfig": {
     "access": "public"

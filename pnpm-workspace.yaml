@@ -1,0 +1,12 @@
+savePrefix: ""
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@ariakit/react-components@0.7.2'
+  - '@ariakit/react-store@0.1.14'
+  - '@ariakit/react-utils@0.2.9'
+  - '@ariakit/react@0.4.43'
+  - '@ariakit/components@0.1.16'
+  - '@ariakit/store@0.1.12'
+  - '@ariakit/utils@0.2.3'
+  - tsx@4.23.17
