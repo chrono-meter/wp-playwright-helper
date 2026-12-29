@@ -1,4 +1,6 @@
-# Release: bump "version" in package.json, commit, then push a matching tag (e.g. v1.2.3).
+# Release: bump "version" in package.json, commit, then push a matching tag (e.g. v1.2.3 or v1.2.3-beta.1).
+# The tested package is published to npm and attached to a GitHub Release.
+# Prereleases and v0 releases use the "next" npm dist-tag and are marked as GitHub prereleases.
 # Requires a Trusted Publisher on npmjs.com for this repository and workflow file (publish.yml),
 # with the "npm publish" action allowed. No npm token is needed.
 name: Publish to npm
@@ -7,11 +9,30 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+      - 'v[0-9]+.[0-9]+.[0-9]+\+*'
 
 permissions:
   contents: read
 
 jobs:
+  check_is_prerelease:
+    runs-on: ubuntu-24.04
+    outputs:
+      IS_PRERELEASE: ${{ steps.check_prerelease.outputs.result }}
+
+    steps:
+      - uses: actions/github-script@v9
+        id: check_prerelease
+        with:
+          result-encoding: string
+          script: |+
+            const versionString = process.env.GITHUB_REF_NAME;
+
+            const [semVer, major, minor, patch, prerelease, buildmetadata] = versionString.match(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/) ?? []; 
+
+            return (semVer && (major === '0' || prerelease)) ? 'yes' : 'no';
+
   test:
     runs-on: ubuntu-24.04
 
@@ -66,7 +87,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: 'latest'
           extensions: mysqli
           tools: wp-cli
 
@@ -110,8 +131,31 @@ jobs:
           path: ${{ runner.temp }}/package/*.tgz
           if-no-files-found: error
 
-  publish:
-    needs: test
+  gh_release:
+    needs: [test, check_is_prerelease]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: package
+
+      - run: |+
+          if [[ "$IS_PRERELEASE" == "yes" ]]; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --prerelease ./package/*.tgz
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./package/*.tgz
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          IS_PRERELEASE: ${{ needs.check_is_prerelease.outputs.IS_PRERELEASE }}
+
+  npm_publish:
+    needs: [test, check_is_prerelease]
     # Trusted publishing only works on GitHub-hosted runners.
     runs-on: ubuntu-24.04
     permissions:
@@ -128,4 +172,11 @@ jobs:
           name: package
           path: package
 
-      - run: npm publish ./package/*.tgz --access public
+      - run: |+
+          if [[ "$IS_PRERELEASE" == "yes" ]]; then
+            npm publish ./package/*.tgz --access public --tag next
+          else
+            npm publish ./package/*.tgz --access public
+          fi
+        env:
+          IS_PRERELEASE: ${{ needs.check_is_prerelease.outputs.IS_PRERELEASE }}
