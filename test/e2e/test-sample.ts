@@ -1,6 +1,6 @@
 import { test as base, expect } from '@playwright/test'
 // import { extendTestWithFixtures } from '@chrono-meter/wp-playwright-helper/fixtures'
-import { extendTestWithFixtures } from '../src/fixtures'
+import { extendTestWithFixtures } from '../../src/fixtures'
 const test = extendTestWithFixtures(base)
 
 

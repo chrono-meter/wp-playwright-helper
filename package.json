@@ -21,9 +21,10 @@
     "update:deps": "pnpx --yes npm-check-updates --interactive --format group",
     "build": "tsc -p tsconfig.build.json",
     "prepack": "npm run build",
-    "test:node": "tsx --test ./test-nodetest.ts",
+    "test:package": "tsx --test ./test/test-package-install.ts",
+    "test:node": "tsx --test ./test/test-nodetest.ts",
     "test:e2e": "playwright test",
-    "test:package": "tsx --test ./test-package-install.ts"
+    "test:all": "pnpm run test:package && pnpm run test:node && pnpm run test:e2e"
   },
   "author": "chrono-meter@gmx.net",
   "license": "MIT",

@@ -9,7 +9,7 @@ import apiFetch from '@wordpress/api-fetch';
 import type { Post } from '@wordpress/core-data';
 // import { addQueryArgs } from '@wordpress/url'
 
-import { setup, setupApiFetch, installPlugin } from './src/setup';
+import { setup, setupApiFetch, installPlugin } from '../src/setup';
 
 
 // Enable WP-CLI debugging with Xdebug

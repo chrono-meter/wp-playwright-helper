@@ -73,6 +73,6 @@ export default defineConfig({
     },
 
     // ...other global config options
-    testDir: './e2e',
+    testDir: './test/e2e',
     testMatch: ['**/test-*.ts', '**/*.@(spec|test).ts'],  // Playwright's default pattern does not match `test-*.ts`.
 })

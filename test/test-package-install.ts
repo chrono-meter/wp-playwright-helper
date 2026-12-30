@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const packageRoot = fileURLToPath(new URL('.', import.meta.url));
+import packageJson from '../package.json' with { type: 'json' };
+const packageRoot = fileURLToPath(new URL('..', import.meta.url));
+
 
 test('built package can be installed and its entry points imported', async () => {
-    const tempDirectory = await mkdtemp(join(packageRoot, '.package-install-'));
+    const tempDirectory = await mkdtemp(join(tmpdir(), '.package-install-'));
 
     try {
         const packResult = execFileSync(
@@ -36,9 +39,10 @@ test('built package can be installed and its entry points imported', async () =>
         const builtFiles = await readdir(join(packageRoot, 'dist'));
         const moduleSpecifiers = builtFiles
             .filter((file) => file.endsWith('.js'))
-            .map((file) => `@chrono-meter/wp-playwright-helper/${basename(file, '.js')}`);
+            .map((file) => packageJson.name + `/${basename(file, '.js')}`);
         assert.ok(moduleSpecifiers.length > 0, 'Build should emit JavaScript entry points');
-        moduleSpecifiers.push('@chrono-meter/wp-playwright-helper/global-setup');
+
+        moduleSpecifiers.push(packageJson.name + '/global-setup');
 
         const importAll = `await Promise.all(${JSON.stringify(moduleSpecifiers)}.map((specifier) => import(specifier)));`;
 
