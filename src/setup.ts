@@ -2,7 +2,7 @@ import { after } from 'node:test';  // https://nodejs.org/api/test.html
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { join, basename } from 'node:path';
-import { symlink, readlink, stat } from 'node:fs/promises';
+import { symlink, unlink, readlink, stat } from 'node:fs/promises';
 import makeFetchCookie from 'fetch-cookie';
 import apiFetch from '@wordpress/api-fetch';
 import type { User } from '@wordpress/core-data';
@@ -248,14 +248,20 @@ export async function installPlugin({
 
     if (type === 'symlink') {
         const st = await stat(targetPath, { throwIfNoEntry: false });
+        const currentSourcePath = await readlink(targetPath).catch(() => null);
 
-        if (st?.isSymbolicLink && await readlink(targetPath) === path) {
+        if (st?.isSymbolicLink && currentSourcePath === path) {
             console.debug('✅ Plugin symlink already exists and points to the correct directory:', targetPath);
 
         } else if (st?.isDirectory) {
             throw new Error('Target path already exists and is not a symlink: ' + targetPath);
 
         } else if (!st) {
+            if (currentSourcePath) {
+                console.debug('Removing stale symlink at:', targetPath, 'which points to:', currentSourcePath);
+                await unlink(targetPath);
+            }
+
             await symlink(path, targetPath, 'dir');
             console.debug('✅ Created plugin symlink:', targetPath);
 
