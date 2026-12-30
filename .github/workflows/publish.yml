@@ -16,14 +16,14 @@ permissions:
   contents: read
 
 jobs:
-  check_is_prerelease:
+  preconditions:
     runs-on: ubuntu-24.04
     outputs:
-      IS_PRERELEASE: ${{ steps.check_prerelease.outputs.result }}
+      IS_PRERELEASE: ${{ steps.is_prerelease.outputs.result }}
 
     steps:
       - uses: actions/github-script@v9
-        id: check_prerelease
+        id: is_prerelease
         with:
           result-encoding: string
           script: |+
@@ -132,7 +132,7 @@ jobs:
           if-no-files-found: error
 
   gh_release:
-    needs: [test, check_is_prerelease]
+    needs: [test, preconditions]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -152,10 +152,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          IS_PRERELEASE: ${{ needs.check_is_prerelease.outputs.IS_PRERELEASE }}
+          IS_PRERELEASE: ${{ needs.preconditions.outputs.IS_PRERELEASE }}
 
   npm_publish:
-    needs: [test, check_is_prerelease]
+    needs: [test, preconditions]
     # Trusted publishing only works on GitHub-hosted runners.
     runs-on: ubuntu-24.04
     permissions:
@@ -179,4 +179,4 @@ jobs:
             npm publish ./package/*.tgz --access public
           fi
         env:
-          IS_PRERELEASE: ${{ needs.check_is_prerelease.outputs.IS_PRERELEASE }}
+          IS_PRERELEASE: ${{ needs.preconditions.outputs.IS_PRERELEASE }}
