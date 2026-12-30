@@ -9,9 +9,11 @@ import type { User } from '@wordpress/core-data';
 
 import {
     wp,
+} from './wpcli.js';
+import {
     createWordPressEnvironmentOnExistingInstallation,
     enableDebugLog,
-} from './wpcli.js';
+} from './wpcli-utils.js';
 
 
 const fetch = makeFetchCookie(global.fetch);
