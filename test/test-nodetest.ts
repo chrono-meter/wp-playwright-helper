@@ -39,6 +39,7 @@ before(async () => {
             await installPlugin({
                 path: path.join(import.meta.dirname, 'test-plugin'),
                 type: 'symlink',
+                slug: 'hello-world-rest',
             });
         }),
     ]);

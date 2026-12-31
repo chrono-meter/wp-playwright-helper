@@ -235,14 +235,21 @@ export async function setupApiFetch({
 
 export async function installPlugin({
     path,
+    slug,
     type = 'symlink',
     activate = true,
 }: {
     path: string,
+    slug?: string,
     type?: 'symlink',
     activate?: boolean,
 }) {
-    const pluginSlug = basename(path);
+    const pluginSlug = slug ?? basename(path);
+
+    // Check pluginSlug is valid
+    if (!/^[a-z0-9-_]+$/.test(pluginSlug)) {
+        console.warn('Invalid plugin slug:', pluginSlug);
+    }
 
     const targetPath = join(process.env.WP_PLUGIN_DIR, pluginSlug);
 
@@ -275,6 +282,10 @@ export async function installPlugin({
 
     if (activate) {
         wp('--path=' + process.env.ABSPATH, 'plugin', 'activate', pluginSlug);
+        
+        // Verify plugin activation, `wp plugin activate ...` does not throw an error even if activation fails
+        wp('--path=' + process.env.ABSPATH, 'plugin', 'is-active', pluginSlug);
+
         console.debug('✅ Activated plugin:', pluginSlug);
     }
 }
