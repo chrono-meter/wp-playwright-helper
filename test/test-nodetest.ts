@@ -33,6 +33,7 @@ before(async () => {
         test('Prepare `apiFetch()`', async () => {
             await setupApiFetch({
                 xdebugSession: 'VSCODE',
+                test: true,
             });
         }),
         test('Install plugin', async () => {

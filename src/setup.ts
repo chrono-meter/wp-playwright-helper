@@ -33,6 +33,7 @@ declare global {
             WP_PLUGIN_DIR: string;
             WP_PLUGIN_URL: string;
             REST_URL: string;
+            APPLICATION_PASSWORD: string;
         }
     }
 }
@@ -93,6 +94,10 @@ export async function setup(options: Parameters<typeof createWordPressEnvironmen
         '--skip-plugins',
         '--skip-themes',
     ).stdout);
+
+    assert.ok(restUrl, 'REST base URL should not be empty');
+    console.debug('✅ REST base URL:', restUrl);
+
     process.env.WP_CONTENT_DIR = addSuffixSlash(WP_CONTENT_DIR);
     process.env.WP_CONTENT_URL = addSuffixSlash(WP_CONTENT_URL);
     process.env.LANGDIR = addSuffixSlash(LANGDIR);
@@ -139,8 +144,10 @@ after(() => {
 
 
 export async function setupApiFetch({
+    test = false,
     xdebugSession,
 }: {
+    test?: boolean,
     xdebugSession?: string,
 } = {}) {
     if (typeof xdebugSession === 'string' && xdebugSession.length > 0) {
@@ -159,75 +166,46 @@ export async function setupApiFetch({
         });
     }
 
-    await Promise.all([
-        /**
-         * @link https://github.com/WordPress/gutenberg/blob/635118f4fbed5907d7882530724c49fa7f77840c/packages/e2e-test-utils-playwright/src/request-utils/rest.ts#L17-L32
-         */
-        (async function () {
-            const restUrl = process.env.REST_URL;
-            // const restUrl = wp('eval', '--path=' + process.env.ABSPATH, '--skip-plugins', '--skip-themes', 'echo get_rest_url();').stdout.trim();
-            assert.ok(restUrl, 'REST base URL should not be empty');
+    /**
+     * @link https://github.com/WordPress/gutenberg/blob/635118f4fbed5907d7882530724c49fa7f77840c/packages/e2e-test-utils-playwright/src/request-utils/rest.ts#L17-L32
+     */
+    const restUrl = process.env.REST_URL;
+    apiFetch.use(apiFetch.createRootURLMiddleware(restUrl));
 
-            // const response = await fetch(process.env.URL);
+    /**
+     * @link https://github.com/WordPress/gutenberg/blob/trunk/packages/api-fetch/src/middlewares/nonce.ts
+     * @link https://github.com/WordPress/gutenberg/blob/trunk/packages/e2e-test-utils-playwright/src/request-utils/login.ts
+     */
+    let applicationPassword = process.env.APPLICATION_PASSWORD;
 
-            // assert.ok(response.ok, 'Failed to fetch homepage');
+    if (!applicationPassword) {
+        // To use application passwords, https or local environment type is required
+        wp('--path=' + process.env.ABSPATH, 'config', 'set', 'WP_ENVIRONMENT_TYPE', 'local');
+    
+        applicationPassword = wp('--path=' + process.env.ABSPATH, 'user', 'application-password', 'create', process.env.WP_ADMIN_USER!, 'test', '--porcelain').stdout.trim();
+        process.env.APPLICATION_PASSWORD = applicationPassword;
+    }
 
-            // const linkHeader = response.headers.get('Link');
-            // assert.ok(linkHeader, `Link header should not be empty: \n${[...response.headers.entries()].map(([key, value]) => `${key}: ${value}`).join('\n')}`);
+    apiFetch.use((options, next) => {
+        const { headers = {} } = options;
 
-            // const restUrl = linkHeader.match(/<([^>]+)>;\s*rel="https:\/\/api\.w\.org\/"/)?.[1];
-            // assert.ok(restUrl, `REST base URL should not be empty: ${linkHeader}`);
+        if (Object.keys(headers).map(_ => _.toLowerCase()).includes('authorization')) {
+            return next(options);
+        }
 
-            console.debug('✅ REST base URL:', restUrl);
+        return next({
+            ...options,
+            headers: {
+                ...headers,
+                'Authorization': 'Basic ' + Buffer.from(process.env.WP_ADMIN_USER + ':' + applicationPassword).toString('base64'),
+            },
+        });
+    });
 
-            apiFetch.use(apiFetch.createRootURLMiddleware(restUrl));
-        })(),
-
-        /**
-         * @link https://github.com/WordPress/gutenberg/blob/trunk/packages/api-fetch/src/middlewares/nonce.ts
-         * @link https://github.com/WordPress/gutenberg/blob/trunk/packages/e2e-test-utils-playwright/src/request-utils/login.ts
-         */
-        (async function () {
-            // To use application passwords, https or local environment type is required
-            wp('--path=' + process.env.ABSPATH, 'config', 'set', 'WP_ENVIRONMENT_TYPE', 'local');
-
-            const applicationPassword = wp('--path=' + process.env.ABSPATH, 'user', 'application-password', 'create', process.env.WP_ADMIN_USER!, 'test', '--porcelain').stdout.trim();
-
-            apiFetch.use((options, next) => {
-                const { headers = {} } = options;
-
-                if (Object.keys(headers).map(_ => _.toLowerCase()).includes('authorization')) {
-                    return next(options);
-                }
-
-                return next({
-                    ...options,
-                    headers: {
-                        ...headers,
-                        'Authorization': 'Basic ' + Buffer.from(process.env.WP_ADMIN_USER + ':' + applicationPassword).toString('base64'),
-                    },
-                });
-            });
-
-            // const loginResponse = await fetch(process.env.URL + 'wp-login.php', {
-            //     method: 'POST',
-            //     body: new URLSearchParams({ log: process.env.WP_ADMIN_USER!, pwd: process.env.WP_ADMIN_PASSWORD! }),
-            // });
-            // // console.debug('✅ Login response:', loginResponse.url, loginResponse.status);
-            // assert.ok(!loginResponse.url.includes('/wp-login.php'), `Failed to login: ${loginResponse.url}`);
-
-            // const response = await fetch(process.env.URL + 'wp-admin/admin-ajax.php?action=rest-nonce');
-
-            // const nonce = await response.text();
-            // assert.ok(nonce && nonce !== '0', 'REST nonce should not be empty');
-            // console.debug('✅ REST nonce:', nonce);
-
-            // apiFetch.use(apiFetch.createNonceMiddleware(nonce));
-        })(),
-    ]);
-
-    const me = await apiFetch<User>({ path: '/wp/v2/users/me' });
-    assert.strictEqual(me.slug, process.env.WP_ADMIN_USER);
+    if (test) {
+        const me = await apiFetch<User>({ path: '/wp/v2/users/me' });
+        assert.strictEqual(me.slug, process.env.WP_ADMIN_USER);
+    }
 
     return apiFetch;
 }
