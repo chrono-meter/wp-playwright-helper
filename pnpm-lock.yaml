@@ -185,9 +185,6 @@ importers:
 
   .:
     dependencies:
-      '@wordpress/api-fetch':
-        specifier: 8.4.1
-        version: 8.4.1
       '@wordpress/e2e-test-utils-playwright':
         specifier: 3.5.1
         version: 3.5.1(@playwright/test@1.66.1)(@types/node@26.6.12)
@@ -201,6 +198,9 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
+      '@wordpress/api-fetch':
+        specifier: 8.4.1
+        version: 8.4.1
       '@wordpress/core-data':
         specifier: 9.4.1
         version: 9.4.1(@date-fns/tz@1.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

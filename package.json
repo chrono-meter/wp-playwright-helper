@@ -22,7 +22,7 @@
     "build": "tsc -p tsconfig.build.json",
     "prepack": "npm run build",
     "test:package": "tsx --test ./test/test-package-install.ts",
-    "test:node": "tsx --test ./test/test-nodetest.ts",
+    "test:node": "tsx --test-global-setup ./test-global-setup.ts --test \"./test/basic/**/*.ts\"",
     "test:e2e": "playwright test",
     "test:all": "pnpm run test:package && pnpm run test:node && pnpm run test:e2e"
   },
@@ -33,13 +33,13 @@
     "@playwright/test": "^1.66.1"
   },
   "dependencies": {
-    "@wordpress/api-fetch": "8.4.1",
     "@wordpress/e2e-test-utils-playwright": "3.5.1",
     "fetch-cookie": "3.2.1"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
+    "@wordpress/api-fetch": "8.4.1",
     "@wordpress/core-data": "9.4.1",
     "tsx": "4.23.17",
     "typescript": "7.1.2"

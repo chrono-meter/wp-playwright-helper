@@ -2,18 +2,17 @@ import { after } from 'node:test';  // https://nodejs.org/api/test.html
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { join, basename } from 'node:path';
-import { symlink, unlink, readlink, stat } from 'node:fs/promises';
+import { symlink, unlink } from 'node:fs/promises';
 import makeFetchCookie from 'fetch-cookie';
-import apiFetch from '@wordpress/api-fetch';
 import type { User } from '@wordpress/core-data';
 
 import {
     wp,
-} from './wpcli.js';
+} from './wpcli.ts';
 import {
     createWordPressEnvironmentOnExistingInstallation,
     enableDebugLog,
-} from './wpcli-utils.js';
+} from './wpcli-utils.ts';
 
 
 const fetch = makeFetchCookie(global.fetch);
@@ -144,12 +143,14 @@ after(() => {
 
 
 export async function setupApiFetch({
+    apiFetch,
     test = false,
     xdebugSession,
 }: {
+    apiFetch: typeof import('@wordpress/api-fetch').default,
     test?: boolean,
     xdebugSession?: string,
-} = {}) {
+}) {
     if (typeof xdebugSession === 'string' && xdebugSession.length > 0) {
         const addXdebugSession = (s: string | undefined) => s
             ? (s + (s.includes('?') ? '&' : '?') + 'XDEBUG_SESSION=' + xdebugSession)
@@ -181,7 +182,7 @@ export async function setupApiFetch({
     if (!applicationPassword) {
         // To use application passwords, https or local environment type is required
         wp('--path=' + process.env.ABSPATH, 'config', 'set', 'WP_ENVIRONMENT_TYPE', 'local');
-    
+
         applicationPassword = wp('--path=' + process.env.ABSPATH, 'user', 'application-password', 'create', process.env.WP_ADMIN_USER!, 'test', '--porcelain').stdout.trim();
         process.env.APPLICATION_PASSWORD = applicationPassword;
     }
@@ -201,6 +202,14 @@ export async function setupApiFetch({
             },
         });
     });
+
+    /**
+     * Prevent apiFetch throwing `{ code: 'offline_error' }`.
+     *
+     * @link https://github.com/WordPress/gutenberg/blob/%40wordpress/api-fetch%408.4.1/packages/api-fetch/src/index.ts#L136
+     */
+    // @ts-ignore
+    globalThis.navigator.onLine = true;
 
     if (test) {
         const me = await apiFetch<User>({ path: '/wp/v2/users/me' });
@@ -232,27 +241,22 @@ export async function installPlugin({
     const targetPath = join(process.env.WP_PLUGIN_DIR, pluginSlug);
 
     if (type === 'symlink') {
-        const st = await stat(targetPath, { throwIfNoEntry: false });
-        const currentSourcePath = await readlink(targetPath).catch(() => null);
-
-        if (st?.isSymbolicLink && currentSourcePath === path) {
-            console.debug('✅ Plugin symlink already exists and points to the correct directory:', targetPath);
-
-        } else if (st?.isDirectory) {
-            throw new Error('Target path already exists and is not a symlink: ' + targetPath);
-
-        } else if (!st) {
-            if (currentSourcePath) {
-                console.debug('Removing stale symlink at:', targetPath, 'which points to:', currentSourcePath);
-                await unlink(targetPath);
-            }
-
-            await symlink(path, targetPath, 'dir');
-            console.debug('✅ Created plugin symlink:', targetPath);
-
-        } else {
-            throw new Error('Target path exists but is not a directory or symlink: ' + targetPath);
+        function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+            return error instanceof Error && 'code' in error;
         }
+
+        // Try to unlink first
+        try {
+            await unlink(targetPath);
+        } catch (err) {
+            // Ignore if the file doesn't exist
+            if (!isNodeError(err) || err.code !== 'ENOENT') {
+                throw err;
+            }
+        }
+
+        await symlink(path, targetPath, 'dir');
+        console.debug('✅ Created plugin symlink:', path, '->', targetPath);
 
     } else {
         throw new Error('Unsupported install type: ' + type);
@@ -260,7 +264,7 @@ export async function installPlugin({
 
     if (activate) {
         wp('--path=' + process.env.ABSPATH, 'plugin', 'activate', pluginSlug);
-        
+
         // Verify plugin activation, `wp plugin activate ...` does not throw an error even if activation fails
         wp('--path=' + process.env.ABSPATH, 'plugin', 'is-active', pluginSlug);
 

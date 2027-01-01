@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
 
-import { wp, WPCliError } from './wpcli.js'
+import { wp, WPCliError } from './wpcli.ts'
 
 export class WPInstallError extends Error { }
 export class WPAlreadyInstalledError extends Error { }

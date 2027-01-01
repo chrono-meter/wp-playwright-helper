@@ -1,11 +1,11 @@
 import type { FullConfig } from '@playwright/test'
 import {
     wp,
-} from './wpcli.js'
+} from './wpcli.ts'
 import {
     createWordPressEnvironmentOnExistingInstallation,
     type InstallWordPressOptions,
-} from './wpcli-utils.js'
+} from './wpcli-utils.ts'
 
 
 export type GlobalSetupConfig = Pick<FullConfig, 'projects'> & {
